@@ -82,6 +82,9 @@ dependencies {
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("io.coil-kt:coil-video:2.7.0") // Pour les miniatures vidéo
 
+    // WorkManager pour le rappel périodique de tri
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+
     // Media3 pour la lecture vidéo
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")

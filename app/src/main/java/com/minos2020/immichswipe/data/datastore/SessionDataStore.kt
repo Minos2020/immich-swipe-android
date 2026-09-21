@@ -46,6 +46,8 @@ class SessionDataStore(private val context: Context) {
         private val KEY_SWIPE_SORT_PRIORITY = stringPreferencesKey("swipe_sort_priority")
         private val KEY_IMMICH_OPEN_MODE = stringPreferencesKey("immich_open_mode")
         private val KEY_IMMICH_LONG_PRESS_WEB = androidx.datastore.preferences.core.booleanPreferencesKey("immich_long_press_web")
+        private val KEY_REMINDER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("reminder_enabled")
+        private val KEY_REMINDER_INTERVAL = stringPreferencesKey("reminder_interval")
     }
 
     suspend fun saveSession(baseUrl: String, apiKey: String, userId: String) {
@@ -194,6 +196,12 @@ class SessionDataStore(private val context: Context) {
 
     fun isImmichLongPressWeb(): Flow<Boolean> = context.dataStore.data.map { it[KEY_IMMICH_LONG_PRESS_WEB] ?: true }
     suspend fun saveImmichLongPressWeb(enabled: Boolean) { context.dataStore.edit { it[KEY_IMMICH_LONG_PRESS_WEB] = enabled } }
+
+    fun isReminderEnabled(): Flow<Boolean> = context.dataStore.data.map { it[KEY_REMINDER_ENABLED] ?: false }
+    suspend fun saveReminderEnabled(enabled: Boolean) { context.dataStore.edit { it[KEY_REMINDER_ENABLED] = enabled } }
+
+    fun getReminderInterval(): Flow<String?> = context.dataStore.data.map { it[KEY_REMINDER_INTERVAL] }
+    suspend fun saveReminderInterval(interval: String) { context.dataStore.edit { it[KEY_REMINDER_INTERVAL] = interval } }
 
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }

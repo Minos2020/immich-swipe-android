@@ -261,4 +261,23 @@
     <string name="settings_logs_copied_toast">Logs copiés dans le presse-papier</string>
     <string name="settings_logs_confirm_clear_title">Effacer les journaux</string>
     <string name="settings_logs_confirm_clear_msg">Êtes-vous certain de vouloir effacer les journaux de l\'application ?\nCette action est irréversible.</string>
+
+    <!-- Reminder -->
+    <string name="settings_section_reminder">Rappel</string>
+    <string name="settings_reminder_label">Rappel de tri</string>
+    <string name="settings_reminder_desc">Recevez une notification pour vous rappeler de trier vos photos. Désactivé par défaut.</string>
+    <string name="settings_reminder_interval_label">Fréquence</string>
+    <string name="settings_reminder_often">Souvent</string>
+    <string name="settings_reminder_often_hint">Environ toutes les 1 à 2 semaines, à intervalles légèrement variables</string>
+    <string name="settings_reminder_rarely">Rarement</string>
+    <string name="settings_reminder_rarely_hint">Environ toutes les 3 à 5 semaines, à intervalles légèrement variables</string>
+    <string name="settings_reminder_permission_denied">Permission de notification refusée. Le rappel reste désactivé.</string>
+    <string name="reminder_notification_title">C\'est l\'heure de trier !</string>
+    <string name="reminder_notification_text">Triez quelques photos dans Immich Swipe.</string>
+    <plurals name="reminder_notification_text_count">
+        <item quantity="one">%1$s photo attend encore d\'être triée.</item>
+        <item quantity="many">%1$s de photos attendent encore d\'être triées.</item>
+        <item quantity="other">%1$s photos attendent encore d\'être triées.</item>
+    </plurals>
+    <string name="reminder_channel_name">Rappel de tri</string>
 </resources>

@@ -72,6 +72,7 @@ import com.minos2020.immichswipe.data.repository.AssetRepository
 import com.minos2020.immichswipe.data.repository.SwipeDecisionRepository
 import com.minos2020.immichswipe.domain.model.Album
 import com.minos2020.immichswipe.feature.settings.SettingsScreen
+import com.minos2020.immichswipe.core.reminder.ReminderScheduler
 import com.minos2020.immichswipe.feature.settings.SettingsViewModel
 import com.minos2020.immichswipe.feature.settings.SettingsViewModelFactory
 import com.minos2020.immichswipe.feature.swipe.SwipeDecision
@@ -540,7 +541,8 @@ fun HomeScreen(
                             key = "settings-$sessionKey",
                             factory = SettingsViewModelFactory(
                                 viewModel.getSessionRepository(),
-                                swipeDecisionRepository
+                                swipeDecisionRepository,
+                                ReminderScheduler(LocalContext.current)
                             )
                         )
                         SettingsScreen(
