@@ -260,4 +260,22 @@
     <string name="settings_logs_copied_toast">Logs copied to clipboard</string>
     <string name="settings_logs_confirm_clear_title">Clear logs</string>
     <string name="settings_logs_confirm_clear_msg">Are you sure you want to clear all app logs?\nThis action is irreversible.</string>
+
+    <!-- Reminder -->
+    <string name="settings_section_reminder">Reminder</string>
+    <string name="settings_reminder_label">Cleanup reminder</string>
+    <string name="settings_reminder_desc">Get a notification to remind you to sort your photos. Disabled by default.</string>
+    <string name="settings_reminder_interval_label">Frequency</string>
+    <string name="settings_reminder_often">Often</string>
+    <string name="settings_reminder_often_hint">About every 1–2 weeks, at slightly varying intervals</string>
+    <string name="settings_reminder_rarely">Rarely</string>
+    <string name="settings_reminder_rarely_hint">About every 3–5 weeks, at slightly varying intervals</string>
+    <string name="settings_reminder_permission_denied">Notification permission denied. The reminder stays disabled.</string>
+    <string name="reminder_notification_title">Time to tidy up!</string>
+    <string name="reminder_notification_text">Sort a few photos in Immich Swipe.</string>
+    <plurals name="reminder_notification_text_count">
+        <item quantity="one">%1$s photo is still waiting to be sorted.</item>
+        <item quantity="other">%1$s photos are still waiting to be sorted.</item>
+    </plurals>
+    <string name="reminder_channel_name">Cleanup reminder</string>
 </resources>

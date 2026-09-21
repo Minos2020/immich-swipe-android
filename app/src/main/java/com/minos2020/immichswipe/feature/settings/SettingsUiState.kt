@@ -5,6 +5,7 @@ import com.minos2020.immichswipe.core.CardDisplayMode
 import com.minos2020.immichswipe.core.IconPosition
 import com.minos2020.immichswipe.core.PlaybackBehavior
 import com.minos2020.immichswipe.core.ImmichOpenMode
+import com.minos2020.immichswipe.core.ReminderInterval
 
 enum class DatabaseScope {
     ALL, USER
@@ -55,6 +56,8 @@ data class SettingsUiState(
     val showLogoutConfirmation: Boolean = false,
     val immichOpenMode: ImmichOpenMode = ImmichOpenMode.APP,
     val immichLongPressWeb: Boolean = false,
+    val reminderEnabled: Boolean = false,
+    val reminderInterval: ReminderInterval = ReminderInterval.OFTEN,
     
     // Database actions
     val pendingDatabaseAction: DatabaseAction? = null,

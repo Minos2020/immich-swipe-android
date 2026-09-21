@@ -8,6 +8,8 @@ import com.minos2020.immichswipe.core.AppLogger
 import com.minos2020.immichswipe.core.IconPosition
 import com.minos2020.immichswipe.core.PlaybackBehavior
 import com.minos2020.immichswipe.core.ImmichOpenMode
+import com.minos2020.immichswipe.core.ReminderInterval
+import com.minos2020.immichswipe.core.reminder.ReminderScheduler
 import com.minos2020.immichswipe.core.SessionManager
 import com.minos2020.immichswipe.data.repository.SessionRepository
 import com.minos2020.immichswipe.data.repository.SwipeDecisionRepository
@@ -23,7 +25,8 @@ import kotlinx.coroutines.CancellationException
 
 class SettingsViewModel(
     private val sessionRepository: SessionRepository,
-    private val swipeDecisionRepository: SwipeDecisionRepository
+    private val swipeDecisionRepository: SwipeDecisionRepository,
+    private val reminderScheduler: ReminderScheduler
 ) : ViewModel() {
 
     private fun getUserRepository(): UserRepository? {
@@ -203,6 +206,16 @@ class SettingsViewModel(
                 _uiState.update { it.copy(immichLongPressWeb = enabled) }
             }
         }
+        viewModelScope.launch {
+            sessionRepository.reminderEnabled.collect { enabled ->
+                _uiState.update { it.copy(reminderEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.reminderInterval.collect { interval ->
+                _uiState.update { it.copy(reminderInterval = interval) }
+            }
+        }
     }
 
     fun setPlaybackBehavior(behavior: PlaybackBehavior) {
@@ -341,6 +354,26 @@ class SettingsViewModel(
         }
     }
 
+    fun setReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            sessionRepository.saveReminderEnabled(enabled)
+            if (enabled) {
+                reminderScheduler.schedule(_uiState.value.reminderInterval)
+            } else {
+                reminderScheduler.cancel()
+            }
+        }
+    }
+
+    fun setReminderInterval(interval: ReminderInterval) {
+        viewModelScope.launch {
+            sessionRepository.saveReminderInterval(interval)
+            if (_uiState.value.reminderEnabled) {
+                reminderScheduler.schedule(interval)
+            }
+        }
+    }
+
     fun requestSkipLifespanChange(days: Long) {
         val currentDays = _uiState.value.skipLifespanDays
         
@@ -385,6 +418,7 @@ class SettingsViewModel(
 
     fun logout() {
         viewModelScope.launch {
+            reminderScheduler.cancel()
             sessionRepository.clearSession()
         }
     }
@@ -533,12 +567,13 @@ class SettingsViewModel(
 
 class SettingsViewModelFactory(
     private val sessionRepository: SessionRepository,
-    private val swipeDecisionRepository: SwipeDecisionRepository
+    private val swipeDecisionRepository: SwipeDecisionRepository,
+    private val reminderScheduler: ReminderScheduler
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return SettingsViewModel(sessionRepository, swipeDecisionRepository) as T
+            return SettingsViewModel(sessionRepository, swipeDecisionRepository, reminderScheduler) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

@@ -51,6 +51,7 @@ import com.minos2020.immichswipe.core.AppTheme
 import com.minos2020.immichswipe.core.IconPosition
 import com.minos2020.immichswipe.core.PlaybackBehavior
 import com.minos2020.immichswipe.core.ImmichOpenMode
+import com.minos2020.immichswipe.core.ReminderInterval
 import com.minos2020.immichswipe.core.SessionManager
 import com.minos2020.immichswipe.core.getAvatarColor
 
@@ -82,6 +83,21 @@ fun SettingsScreen(
             context.contentResolver.openInputStream(it)?.let { inputStream ->
                 viewModel.importDatabase(inputStream)
             }
+        }
+    }
+
+    // Android 13+ : la permission de notification doit être accordée avant d'activer le rappel
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setReminderEnabled(true)
+        } else {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(R.string.settings_reminder_permission_denied),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -496,6 +512,75 @@ fun SettingsScreen(
                             onClick = { viewModel.setPlaybackBehavior(PlaybackBehavior.IGNORE) },
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // SECTION RAPPEL
+            SettingsSection(title = stringResource(R.string.settings_section_reminder), icon = Icons.Default.Notifications) {
+                Column {
+                    SettingsToggleItem(
+                        title = stringResource(R.string.settings_reminder_label),
+                        subtitle = stringResource(R.string.settings_reminder_desc),
+                        checked = uiState.reminderEnabled,
+                        onCheckedChange = { enabled ->
+                            val needsPermission = enabled &&
+                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context, android.Manifest.permission.POST_NOTIFICATIONS
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.setReminderEnabled(enabled)
+                            }
+                        },
+                        icon = Icons.Default.NotificationsActive
+                    )
+
+                    AnimatedVisibility(
+                        visible = uiState.reminderEnabled,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_reminder_interval_label),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ThemeButton(
+                                    text = stringResource(R.string.settings_reminder_often),
+                                    icon = Icons.Default.CalendarViewWeek,
+                                    selected = uiState.reminderInterval == ReminderInterval.OFTEN,
+                                    onClick = { viewModel.setReminderInterval(ReminderInterval.OFTEN) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ThemeButton(
+                                    text = stringResource(R.string.settings_reminder_rarely),
+                                    icon = Icons.Default.CalendarMonth,
+                                    selected = uiState.reminderInterval == ReminderInterval.RARELY,
+                                    onClick = { viewModel.setReminderInterval(ReminderInterval.RARELY) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(
+                                    if (uiState.reminderInterval == ReminderInterval.OFTEN) R.string.settings_reminder_often_hint
+                                    else R.string.settings_reminder_rarely_hint
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
                     }
                 }
             }

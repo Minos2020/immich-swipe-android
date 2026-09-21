@@ -10,6 +10,7 @@ import com.minos2020.immichswipe.core.CardDisplayMode
 import com.minos2020.immichswipe.core.SwipeSortOrder
 import com.minos2020.immichswipe.core.SwipeSortPriority
 import com.minos2020.immichswipe.core.ImmichOpenMode
+import com.minos2020.immichswipe.core.ReminderInterval
 import com.minos2020.immichswipe.data.datastore.SessionDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -139,6 +140,18 @@ class SessionRepository(context: Context) {
     val immichLongPressWeb: Flow<Boolean> = dataStore.isImmichLongPressWeb()
 
     /**
+     * Expose si le rappel périodique de tri est activé. Désactivé par défaut.
+     */
+    val reminderEnabled: Flow<Boolean> = dataStore.isReminderEnabled()
+
+    /**
+     * Expose la fréquence du rappel. Par défaut: OFTEN.
+     */
+    val reminderInterval: Flow<ReminderInterval> = dataStore.getReminderInterval().map {
+        it?.let { try { ReminderInterval.valueOf(it) } catch(e: Exception) { ReminderInterval.OFTEN } } ?: ReminderInterval.OFTEN
+    }
+
+    /**
      * Expose le mode d'affichage par défaut des cartes.
      */
     val defaultCardDisplayMode: Flow<CardDisplayMode> = dataStore.getDefaultCardDisplayMode().map {
@@ -260,6 +273,10 @@ class SessionRepository(context: Context) {
     suspend fun saveImmichLongPressWeb(enabled: Boolean) {
         dataStore.saveImmichLongPressWeb(enabled)
     }
+
+    suspend fun saveReminderEnabled(enabled: Boolean) { dataStore.saveReminderEnabled(enabled) }
+
+    suspend fun saveReminderInterval(interval: ReminderInterval) { dataStore.saveReminderInterval(interval.name) }
 
     suspend fun saveDefaultCardDisplayMode(mode: CardDisplayMode) {
         dataStore.saveDefaultCardDisplayMode(mode.name)
