@@ -179,6 +179,9 @@
     <string name="swipe_syncing">Syncing…</string>
     <string name="swipe_congratulations">Congratulations! Album sorted.</string>
     <string name="swipe_check_before_delete">Check before deletion</string>
+    <string name="fullscreen_lock_rotation">Lock orientation</string>
+    <string name="fullscreen_unlock_rotation">Unlock orientation</string>
+    <string name="fullscreen_skip">Skip</string>
     <string name="swipe_sort_button">Sort and filter</string>
     <string name="swipe_sort_order_title">Sort by</string>
     <string name="swipe_sort_date_desc">Date (Newest first)</string>
@@ -229,6 +232,14 @@
     <string name="stats_no_data">No synchronization data available yet.</string>
 
     <!-- Database Management -->
+    <string name="settings_fullscreen_section">Fullscreen</string>
+    <string name="settings_seek_backward_label">Seek backward</string>
+    <string name="settings_seek_forward_label">Seek forward</string>
+    <string name="settings_seek_desc">Double-tap on the left/right side of the video</string>
+    <string name="settings_speed_up_label">Hold to speed up</string>
+    <string name="settings_speed_up_desc">Playback speed while pressing and holding a video</string>
+    <string name="settings_seconds">%1$d s</string>
+    <string name="settings_speed_x">%1$s×</string>
     <string name="settings_section_database">Database</string>
     <string name="settings_db_delete_label">Delete data</string>
     <string name="settings_db_delete_desc">Clear your swipe choices and history.</string>

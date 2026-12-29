@@ -67,6 +67,25 @@ class SwipeViewModel(
         observeIncludeArchived()
         observeDefaultCardDisplayMode()
         observeSortSettings()
+        observeFullscreenSettings()
+    }
+
+    private fun observeFullscreenSettings() {
+        viewModelScope.launch {
+            sessionRepository.seekBackwardSeconds.collect { seconds ->
+                _uiState.value = _uiState.value.copy(seekBackwardSeconds = seconds)
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.seekForwardSeconds.collect { seconds ->
+                _uiState.value = _uiState.value.copy(seekForwardSeconds = seconds)
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.speedUpPlayback.collect { speed ->
+                _uiState.value = _uiState.value.copy(speedUpPlayback = speed)
+            }
+        }
     }
 
     private fun observeSortSettings() {

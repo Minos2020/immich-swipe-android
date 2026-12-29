@@ -139,6 +139,21 @@ class SessionRepository(context: Context) {
     val immichLongPressWeb: Flow<Boolean> = dataStore.isImmichLongPressWeb()
 
     /**
+     * Expose le nombre de secondes à reculer lors d'un double-tap à droite en plein écran.
+     */
+    val seekBackwardSeconds: Flow<Int> = dataStore.getSeekBackwardSeconds()
+
+    /**
+     * Expose le nombre de secondes à avancer lors d'un double-tap à gauche en plein écran.
+     */
+    val seekForwardSeconds: Flow<Int> = dataStore.getSeekForwardSeconds()
+
+    /**
+     * Expose la vitesse de lecture appliquée lors de l'appui long sur une vidéo.
+     */
+    val speedUpPlayback: Flow<Float> = dataStore.getSpeedUpPlayback()
+
+    /**
      * Expose le mode d'affichage par défaut des cartes.
      */
     val defaultCardDisplayMode: Flow<CardDisplayMode> = dataStore.getDefaultCardDisplayMode().map {
@@ -259,6 +274,27 @@ class SessionRepository(context: Context) {
 
     suspend fun saveImmichLongPressWeb(enabled: Boolean) {
         dataStore.saveImmichLongPressWeb(enabled)
+    }
+
+    /**
+     * Sauvegarde le nombre de secondes à reculer lors d'un double-tap en plein écran.
+     */
+    suspend fun saveSeekBackwardSeconds(seconds: Int) {
+        dataStore.saveSeekBackwardSeconds(seconds)
+    }
+
+    /**
+     * Sauvegarde le nombre de secondes à avancer lors d'un double-tap en plein écran.
+     */
+    suspend fun saveSeekForwardSeconds(seconds: Int) {
+        dataStore.saveSeekForwardSeconds(seconds)
+    }
+
+    /**
+     * Sauvegarde la vitesse de lecture lors de l'appui long sur une vidéo.
+     */
+    suspend fun saveSpeedUpPlayback(speed: Float) {
+        dataStore.saveSpeedUpPlayback(speed)
     }
 
     suspend fun saveDefaultCardDisplayMode(mode: CardDisplayMode) {

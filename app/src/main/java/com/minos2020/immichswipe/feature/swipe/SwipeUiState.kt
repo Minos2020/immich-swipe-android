@@ -63,6 +63,9 @@ data class SwipeUiState(
     val rotateButtonPosition: IconPosition = IconPosition.BOTTOM_RIGHT,
     val immichOpenMode: ImmichOpenMode = ImmichOpenMode.APP,
     val immichLongPressWeb: Boolean = false,
+    val seekBackwardSeconds: Int = 5,
+    val seekForwardSeconds: Int = 5,
+    val speedUpPlayback: Float = 3f,
 
     // États pour l'ajout à un album
     val showAlbumSelection: Boolean = false,

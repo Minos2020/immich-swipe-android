@@ -203,6 +203,21 @@ class SettingsViewModel(
                 _uiState.update { it.copy(immichLongPressWeb = enabled) }
             }
         }
+        viewModelScope.launch {
+            sessionRepository.seekBackwardSeconds.collect { seconds ->
+                _uiState.update { it.copy(seekBackwardSeconds = seconds) }
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.seekForwardSeconds.collect { seconds ->
+                _uiState.update { it.copy(seekForwardSeconds = seconds) }
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.speedUpPlayback.collect { speed ->
+                _uiState.update { it.copy(speedUpPlayback = speed) }
+            }
+        }
     }
 
     fun setPlaybackBehavior(behavior: PlaybackBehavior) {
@@ -338,6 +353,24 @@ class SettingsViewModel(
     fun setImmichLongPressWeb(enabled: Boolean) {
         viewModelScope.launch {
             sessionRepository.saveImmichLongPressWeb(enabled)
+        }
+    }
+
+    fun setSeekBackwardSeconds(seconds: Int) {
+        viewModelScope.launch {
+            sessionRepository.saveSeekBackwardSeconds(seconds)
+        }
+    }
+
+    fun setSeekForwardSeconds(seconds: Int) {
+        viewModelScope.launch {
+            sessionRepository.saveSeekForwardSeconds(seconds)
+        }
+    }
+
+    fun setSpeedUpPlayback(speed: Float) {
+        viewModelScope.launch {
+            sessionRepository.saveSpeedUpPlayback(speed)
         }
     }
 

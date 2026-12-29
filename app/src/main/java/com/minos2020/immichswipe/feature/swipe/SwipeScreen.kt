@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.*
@@ -100,6 +102,7 @@ import com.minos2020.immichswipe.domain.model.Album
 import com.minos2020.immichswipe.domain.model.Asset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val MaterialGreen = Color(0xFF2E7D32) // Un vert plus profond (Green 800)
@@ -151,6 +154,21 @@ fun SwipeScreen(
     
     // On observe la santé globale de la connexion
     val connectionStatus by SessionManager.connectionStatus.collectAsState()
+
+    // Le plein écran est géré au-dessus des cartes (elles sont recréées à chaque changement
+    // d'asset via key(asset.id)). Cela permet de rester en plein écran après un swipe ou Skip :
+    // le viewer se recompose simplement avec l'asset suivant.
+    var isFullscreenOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Players vidéo des cartes visibles, référencés par assetId (mis à jour par SwipeCard).
+    val fullscreenPlayers = remember { mutableStateMapOf<String, Player>() }
+
+    LaunchedEffect(uiState.currentAsset?.id) {
+        // Plus aucun asset à afficher (fin de l'album) : on referme le plein écran.
+        if (uiState.currentAsset == null) {
+            isFullscreenOpen = false
+        }
+    }
 
     // SOLUTION ROBUSTE : Relancer le chargement UNIQUEMENT si on passe de OFFLINE à ONLINE
     // et qu'on était en erreur. On ne surveille plus uiState.error ici pour éviter les boucles.
@@ -225,6 +243,12 @@ fun SwipeScreen(
                             asset = asset,
                             onSwipe = { viewModel.onSwipe(it) },
                             isNext = isNextCard,
+                            isFullscreenOpen = isFullscreenOpen && !isNextCard,
+                            onFullscreenOpen = { isFullscreenOpen = true },
+                            onPlayerChanged = { player ->
+                                if (player == null) fullscreenPlayers.remove(asset.id)
+                                else fullscreenPlayers[asset.id] = player
+                            },
                             playbackBehavior = uiState.playbackBehavior,
                             isSwipeInverted = uiState.isSwipeInverted,
                             fullscreenButtonPosition = uiState.fullscreenButtonPosition,
@@ -367,6 +391,24 @@ fun SwipeScreen(
                 }
             }
         }
+    }
+
+    // Viewer plein écran : rendu au niveau de SwipeScreen (hors de key(asset.id)) pour rester
+    // ouvert entre deux assets. Il utilise toujours l'asset courant, donc un swipe / Skip
+    // affiche immédiatement le média suivant sans clignoter.
+    val fullscreenAsset = uiState.currentAsset
+    if (isFullscreenOpen && fullscreenAsset != null) {
+        FullscreenViewer(
+            asset = fullscreenAsset,
+            player = if (fullscreenAsset.type == "VIDEO") fullscreenPlayers[fullscreenAsset.id] else null,
+            rotation = uiState.localRotations[fullscreenAsset.id] ?: 0,
+            isSwipeInverted = uiState.isSwipeInverted,
+            seekBackwardSeconds = uiState.seekBackwardSeconds,
+            seekForwardSeconds = uiState.seekForwardSeconds,
+            speedUpPlayback = uiState.speedUpPlayback,
+            onSwipe = { decision -> viewModel.onSwipe(decision) },
+            onClose = { isFullscreenOpen = false }
+        )
     }
 
     // Affichage du résumé
@@ -856,6 +898,9 @@ fun SwipeCard(
     asset: Asset,
     onSwipe: (SwipeDecision) -> Unit,
     isNext: Boolean,
+    isFullscreenOpen: Boolean,
+    onFullscreenOpen: () -> Unit,
+    onPlayerChanged: (Player?) -> Unit,
     playbackBehavior: PlaybackBehavior,
     isSwipeInverted: Boolean,
     fullscreenButtonPosition: IconPosition,
@@ -917,7 +962,6 @@ fun SwipeCard(
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
-    var isFullscreenOpen by rememberSaveable { mutableStateOf(false) }
     var isVideoReady by remember(asset.id) { mutableStateOf(false) }
     var showLoadingIndicator by remember(asset.id) { mutableStateOf(false) }
 
@@ -972,7 +1016,15 @@ fun SwipeCard(
         exoPlayer?.volume = if (isMuted) 0f else 1f
     }
 
+    // Remonte le player au parent (SwipeScreen) pour que le viewer plein écran puisse l'utiliser.
+    val currentOnPlayerChanged by rememberUpdatedState(onPlayerChanged)
+    DisposableEffect(exoPlayer) {
+        currentOnPlayerChanged(exoPlayer)
+        onDispose { currentOnPlayerChanged(null) }
+    }
+
     // Gestion du cycle de vie pour mettre en pause la vidéo quand on quitte l'app
+    val currentIsFullscreenOpen by rememberUpdatedState(isFullscreenOpen)
     DisposableEffect(exoPlayer, lifecycleOwner) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -988,7 +1040,7 @@ fun SwipeCard(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> exoPlayer?.playWhenReady = false
-                Lifecycle.Event.ON_RESUME -> if (!isFullscreenOpen) exoPlayer?.playWhenReady = true
+                Lifecycle.Event.ON_RESUME -> if (!currentIsFullscreenOpen) exoPlayer?.playWhenReady = true
                 else -> {}
             }
         }
@@ -1092,7 +1144,7 @@ fun SwipeCard(
                         ZoomableBox(
                             modifier = Modifier.fillMaxSize(),
                             resetOnRelease = true,
-                            onDoubleTap = { isFullscreenOpen = true }
+                            onDoubleTap = onFullscreenOpen
                         ) {
                             SharedVideoPlayer(
                                 player = exoPlayer,
@@ -1170,7 +1222,7 @@ fun SwipeCard(
                             if (localRotation % 180 != 0) 1f / baseAR else baseAR
                         },
                         isFillMode = cardDisplayMode == CardDisplayMode.FILL,
-                        onDoubleTap = { isFullscreenOpen = true }
+                        onDoubleTap = onFullscreenOpen
                     ) {
                         AsyncImage(
                             model = photoRequest,
@@ -1256,7 +1308,7 @@ fun SwipeCard(
                                 SwipeActionIconButton(
                                     icon = Icons.Default.Fullscreen,
                                     contentDescription = stringResource(R.string.settings_fullscreen_pos_label),
-                                    onClick = { isFullscreenOpen = true }
+                                    onClick = onFullscreenOpen
                                 )
                             }
                             if (cardDisplayButtonPosition == position && showCardDisplayButton) {
@@ -1326,15 +1378,6 @@ fun SwipeCard(
             }
         }
     }
-
-    if (isFullscreenOpen) {
-        FullscreenViewer(
-            asset = asset,
-            player = exoPlayer,
-            rotation = localRotation,
-            onClose = { isFullscreenOpen = false }
-        )
-    }
 }
 
 @OptIn(UnstableApi::class)
@@ -1356,7 +1399,9 @@ fun SharedVideoPlayer(
         update = { view ->
             // Re-attache le player si nécessaire
             if (view.player != player) view.player = player
-            view.useController = isFullscreen
+            // Le contrôleur Media3 n'est jamais utilisé : en plein écran il afficherait les
+            // boutons ±15s, on fournit à la place une barre de progression minimale en Compose.
+            view.useController = false
 
             // TextureView est indispensable pour une intégration parfaite avec les couches Compose
             // Cela évite les écrans noirs au retour du plein écran.
@@ -1396,18 +1441,101 @@ fun FullscreenViewer(
     asset: Asset,
     player: Player?,
     rotation: Int = 0,
+    isSwipeInverted: Boolean = false,
+    seekBackwardSeconds: Int = 5,
+    seekForwardSeconds: Int = 5,
+    speedUpPlayback: Float = 3f,
+    onSwipe: (SwipeDecision) -> Unit = {},
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
+    val swipeX = remember { Animatable(0f) }
     val swipeY = remember { Animatable(0f) }
+    var isRotationLocked by remember { mutableStateOf(true) }
+    // État local lié à l'asset affiché : réinitialisé automatiquement au changement d'asset
+    // (swipe / skip) par `remember(asset.id)`, sans fermer le viewer.
+    var isZoomed by remember(asset.id) { mutableStateOf(false) }
+    var isSpeedingUp by remember(asset.id) { mutableStateOf(false) }
+    var viewerWidthPx by remember { mutableIntStateOf(0) }
+    // Asset pour lequel une décision a déjà été appliquée : empêche un double swipe d'agir
+    // deux fois sur le même média avant que le ViewModel n'ait basculé sur le suivant.
+    var decidedAssetId by remember { mutableStateOf<String?>(null) }
 
-    // On gère l'orientation au niveau de l'activité
+    // Contrôles plein écran (rotation, skip, barre de progression, pastille de vitesse) :
+    // visibles au départ, masqués automatiquement après 5 s sans toucher l'écran.
+    var areControlsVisible by remember { mutableStateOf(true) }
+    var interactionTick by remember { mutableIntStateOf(0) }
+    var lastTouchAt by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(asset.id) {
+        areControlsVisible = true
+        interactionTick++
+    }
+
+    LaunchedEffect(interactionTick, isSpeedingUp, asset.id) {
+        if (!areControlsVisible) return@LaunchedEffect
+        delay(5000)
+        if (!isSpeedingUp) areControlsVisible = false
+    }
+
+    // Toujours la dernière valeur, sans redémarrer les gestes en cours.
+    val currentIsZoomed by rememberUpdatedState(isZoomed)
+    // Vitesse d'accélération garantie > 1x (une valeur corrompue ne doit pas ralentir la vidéo).
+    val safeSpeedUp = if (speedUpPlayback > 1f) speedUpPlayback else 1f
+    val currentSpeedUpPlayback by rememberUpdatedState(safeSpeedUp)
+
+    // Changement d'asset (swipe / skip) : on remet les offsets de swipe à zéro et la vitesse à x1,
+    // pour que le nouveau média soit immédiatement interactif, sans fermer le viewer.
+    LaunchedEffect(asset.id) {
+        swipeX.snapTo(0f)
+        swipeY.snapTo(0f)
+        runCatching { player?.setPlaybackSpeed(1f) }
+    }
+
+    // Applique la décision SANS fermer le viewer : le SwipeScreen passe alors à l'asset suivant
+    // (le viewer reste ouvert et affiche le média suivant).
+    val decide: (SwipeDecision) -> Unit = { decision ->
+        if (decidedAssetId != asset.id) {
+            decidedAssetId = asset.id
+            onSwipe(decision)
+        }
+    }
+
+    // Double-tap en plein écran (vidéo uniquement) :
+    // moitié gauche = reculer de N secondes, moitié droite = avancer de N secondes.
+    val seekOnDoubleTap: (Offset) -> Unit = { tapOffset ->
+        if (asset.type == "VIDEO" && player != null) {
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val duration = player.duration
+            val forwardMs = seekForwardSeconds.coerceAtLeast(0).toLong() * 1000L
+            val backwardMs = seekBackwardSeconds.coerceAtLeast(0).toLong() * 1000L
+            val forward = position + forwardMs
+            val target = if (tapOffset.x < viewerWidthPx / 2f) {
+                // Retour : jamais avant le début
+                (position - backwardMs).coerceAtLeast(0L)
+            } else {
+                // Avance : bornée à la durée si elle est connue
+                if (duration != C.TIME_UNSET && duration > 0L) forward.coerceAtMost(duration) else forward
+            }
+            player.seekTo(target)
+        }
+    }
+
+    // On garde l'orientation d'ouverture verrouillée par défaut (portrait ou paysage)
     DisposableEffect(Unit) {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
         onDispose {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
+    // La vitesse de lecture accélérée (appui long) doit toujours être réinitialisée
+    DisposableEffect(player) {
+        onDispose {
+            runCatching { player?.setPlaybackSpeed(1f) }
+            isSpeedingUp = false
         }
     }
 
@@ -1432,17 +1560,86 @@ fun FullscreenViewer(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = (1f - (swipeY.value / 1000f)).coerceIn(0f, 1f)))
-                .pointerInput(Unit) {
+                .onSizeChanged { viewerWidthPx = it.width }
+                // Quel que soit le geste (tap, double tap, pinch, swipe), on ré-affiche les contrôles
+                // et on relance le compte à rebours de 5 s.
+                .pointerInput(asset.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                            val now = System.currentTimeMillis()
+                            if (now - lastTouchAt > 250L) {
+                                lastTouchAt = now
+                                if (!areControlsVisible) areControlsVisible = true
+                                interactionTick++
+                            }
+                        }
+                    }
+                }
+                .pointerInput(isZoomed, isSwipeInverted, asset.id) {
+                    // Quand c'est zoomé, le ZoomableBox gère le panoramique : pas de swipe de décision
+                    if (isZoomed) return@pointerInput
+                    // 0 = axe indéterminé, 1 = horizontal (décision), 2 = vertical (fermeture)
+                    var axis = 0
+                    var accumulated = Offset.Zero
                     detectDragGestures(
+                        onDragStart = {
+                            axis = 0
+                            accumulated = Offset.Zero
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                launch { swipeX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy)) }
+                                launch { swipeY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy)) }
+                            }
+                        },
                         onDragEnd = {
-                            if (swipeY.value > 120) onClose()
-                            else scope.launch { swipeY.animateTo(0f) }
+                            when (axis) {
+                                1 -> {
+                                    val currentX = swipeX.value
+                                    when {
+                                        currentX > 250f -> scope.launch {
+                                            swipeX.animateTo(1500f, tween(150))
+                                            decide(if (isSwipeInverted) SwipeDecision.DELETE else SwipeDecision.KEEP)
+                                        }
+                                        currentX < -250f -> scope.launch {
+                                            swipeX.animateTo(-1500f, tween(150))
+                                            decide(if (isSwipeInverted) SwipeDecision.KEEP else SwipeDecision.DELETE)
+                                        }
+                                        else -> scope.launch {
+                                            swipeX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy))
+                                        }
+                                    }
+                                }
+                                2 -> {
+                                    if (swipeY.value > 120f) onClose()
+                                    else scope.launch {
+                                        swipeY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy))
+                                    }
+                                }
+                                else -> scope.launch {
+                                    launch { swipeX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy)) }
+                                    launch { swipeY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy)) }
+                                }
+                            }
                         },
                         onDrag = { change, dragAmount ->
-                            // Le swipe down n'est déclenché que si le ZoomableBox ne consomme pas l'événement
-                            // (ce qui arrive quand on n'est pas en train de zoomer/panner)
-                            change.consume()
-                            scope.launch { swipeY.snapTo((swipeY.value + dragAmount.y).coerceAtLeast(0f)) }
+                            // Si un enfant (ZoomableBox en pinch) a consommé l'événement, on ne bouge pas
+                            if (!change.isConsumed) {
+                                // On détermine l'axe dominant une seule fois pour ne pas mélanger
+                                // la décision horizontale et la fermeture verticale
+                                accumulated += dragAmount
+                                if (axis == 0 && (abs(accumulated.x) + abs(accumulated.y) > viewConfiguration.touchSlop)) {
+                                    axis = if (abs(accumulated.x) >= abs(accumulated.y)) 1 else 2
+                                }
+                                when (axis) {
+                                    1 -> scope.launch { swipeX.snapTo(swipeX.value + dragAmount.x) }
+                                    2 -> scope.launch {
+                                        swipeY.snapTo((swipeY.value + dragAmount.y).coerceAtLeast(0f))
+                                    }
+                                }
+                                change.consume()
+                            }
                         }
                     )
                 }
@@ -1455,13 +1652,24 @@ fun FullscreenViewer(
                 label = "FullscreenRotation"
             )
 
+            // Clé sur l'asset.id : le zoom / panoramique repart de zéro à chaque nouveau média,
+            // sans recréer le Dialog (pas de flicker).
+            key(asset.id) {
             ZoomableBox(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // Retour visuel du swipe horizontal (identique à la carte, sans badge)
+                        translationX = swipeX.value
+                        rotationZ = swipeX.value / 40f
+                    },
                 resetOnRelease = false,
-                aspectRatio = asset.exifInfo?.let { 
+                aspectRatio = asset.exifInfo?.let {
                     val baseAR = (it.imageWidth?.toFloat() ?: 1f) / (it.imageHeight?.toFloat() ?: 1f)
                     if (rotation % 180 != 0) 1f / baseAR else baseAR
-                }
+                },
+                onDoubleTapPosition = seekOnDoubleTap,
+                onZoomChanged = { isZoomed = it }
             ) {
                 val contentModifier = Modifier
                     .fillMaxSize()
@@ -1469,7 +1677,44 @@ fun FullscreenViewer(
                     .rotateLayout(rotation)
 
                 if (asset.type == "VIDEO" && player != null) {
-                    SharedVideoPlayer(player = player, isFullscreen = true, modifier = contentModifier)
+                    // Appui long sur la vidéo = lecture accélérée (retour à x1 au relâchement).
+                    // Un simple tap / double tap / pinch / drag annule avant le délai.
+                    val holdToSpeedModifier = Modifier.pointerInput(player) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var isHolding = false
+                            val holdJob = scope.launch {
+                                delay(350)
+                                // Pas d'accélération si la vue est zoomée (le drag sert au panoramique)
+                                if (!currentIsZoomed) {
+                                    isHolding = true
+                                    player.setPlaybackSpeed(currentSpeedUpPlayback)
+                                    isSpeedingUp = true
+                                }
+                            }
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    // Pinch ou second doigt : on annule l'accélération
+                                    if (event.changes.count { it.pressed } > 1) break
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop * 2) break
+                                }
+                            } finally {
+                                holdJob.cancel()
+                                if (isHolding) {
+                                    runCatching { player.setPlaybackSpeed(1f) }
+                                }
+                                isSpeedingUp = false
+                            }
+                        }
+                    }
+                    SharedVideoPlayer(
+                        player = player,
+                        isFullscreen = true,
+                        modifier = contentModifier.then(holdToSpeedModifier)
+                    )
                 } else {
                     val isGif = asset.originalMimeType == "image/gif" || 
                                 asset.originalFileName?.lowercase()?.endsWith(".gif") == true ||
@@ -1499,18 +1744,159 @@ fun FullscreenViewer(
                     )
                 }
             }
+            }
 
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(vertical = 50.dp, horizontal = 20.dp)
-                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-            ) {
-                Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = Color.White)
+            // Contrôles affichés seulement quand `areControlsVisible` est vrai
+            // (masqués automatiquement après 5 s sans interaction).
+            if (areControlsVisible) {
+                // Verrouillage de rotation : coin inférieur gauche
+                FullscreenCircleButton(
+                    icon = Icons.AutoMirrored.Filled.RotateRight,
+                    contentDescription = stringResource(
+                        if (isRotationLocked) R.string.fullscreen_unlock_rotation
+                        else R.string.fullscreen_lock_rotation
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 20.dp, bottom = 20.dp),
+                    onClick = {
+                        isRotationLocked = !isRotationLocked
+                        activity?.requestedOrientation = if (isRotationLocked) {
+                            ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                        } else {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                        }
+                    }
+                )
+
+                // Indicateur de vitesse (appui long vidéo) : pastille centrée entre les deux boutons.
+                // Visible uniquement pendant l'appui long, au-dessus des boutons (20..52dp) et
+                // en dessous de la barre de progression (à partir de 64dp).
+                if (asset.type == "VIDEO" && isSpeedingUp) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 20.dp)
+                            .height(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_speed_x,
+                                    formatSpeedMultiplier(safeSpeedUp)
+                                ),
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                // Bouton Skip : coin inférieur droit (ancienne place du bouton de fermeture)
+                FullscreenCircleButton(
+                    icon = Icons.AutoMirrored.Filled.Forward,
+                    contentDescription = stringResource(R.string.fullscreen_skip),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 20.dp),
+                    onClick = { decide(SwipeDecision.SKIP) }
+                )
+
+                // Barre de progression minimale pour les vidéos (remplace le contrôleur Media3).
+                // Placée au-dessus des boutons des coins inférieurs et de la pastille de vitesse.
+                if (asset.type == "VIDEO" && player != null) {
+                    FullscreenVideoProgressBar(
+                        player = player,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(start = 20.dp, end = 20.dp, bottom = 64.dp)
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun FullscreenCircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+/**
+ * Barre de progression minimale pour la vidéo en plein écran :
+ * piste blanche 30% + progression blanche, temps écoulé à gauche et restant à droite.
+ */
+@Composable
+private fun FullscreenVideoProgressBar(
+    player: Player,
+    modifier: Modifier = Modifier
+) {
+    var positionMs by remember(player) { mutableLongStateOf(0L) }
+    var durationMs by remember(player) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(player) {
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            delay(250)
+        }
+    }
+
+    val progress = if (durationMs > 0L) {
+        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(Color.White.copy(alpha = 0.3f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .fillMaxHeight()
+                    .background(Color.White)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = formatMediaTime(positionMs), color = Color.White, fontSize = 12.sp)
+            Text(text = "-${formatMediaTime(remainingMs)}", color = Color.White, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun formatMediaTime(ms: Long): String {
+    val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+    return String.format(java.util.Locale.US, "%d:%02d", totalSeconds / 60L, totalSeconds % 60L)
 }
 
 @Composable
@@ -2023,8 +2409,11 @@ private fun SwipeActionIconButton(
 
 /**
  * Un conteneur qui permet le pinch-to-zoom et le panoramique avec inertie.
- * Supporte une réinitialisation automatique au relâchement (pour les cartes)
- * ou un zoom persistant avec double-tap pour réinitialiser (pour le plein écran).
+ * En mode carte ([resetOnRelease] = true) : le zoom se réinitialise au relâchement et le
+ * double tap déclenche [onDoubleTap].
+ * En mode plein écran ([resetOnRelease] = false) : le zoom persiste et le double tap est
+ * remonté au parent avec la position du tap via [onDoubleTapPosition] (plus de double-tap
+ * pour zoomer : le zoom se fait au pinch).
  */
 @Composable
 fun ZoomableBox(
@@ -2034,6 +2423,8 @@ fun ZoomableBox(
     aspectRatio: Float? = null,
     isFillMode: Boolean = false,
     onDoubleTap: (() -> Unit)? = null,
+    onDoubleTapPosition: ((Offset) -> Unit)? = null,
+    onZoomChanged: ((Boolean) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     if (!enabled) {
@@ -2048,6 +2439,17 @@ fun ZoomableBox(
     
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+
+    // Signale au parent si la vue est zoomée (utile pour désactiver le swipe de décision)
+    val currentOnZoomChanged by rememberUpdatedState(onZoomChanged)
+    LaunchedEffect(onZoomChanged != null) {
+        if (currentOnZoomChanged == null) return@LaunchedEffect
+        snapshotFlow { scale > 1.01f }.collect { currentOnZoomChanged?.invoke(it) }
+    }
+
+    // Callbacks de double tap toujours à jour sans redémarrer le pointerInput
+    val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val currentOnDoubleTapPosition by rememberUpdatedState(onDoubleTapPosition)
 
     // Animatables pour les transitions fluides et l'inertie
     val animatedScale = remember { Animatable(1f) }
@@ -2208,66 +2610,15 @@ fun ZoomableBox(
                 }
             }
             .then(
-                Modifier.pointerInput(resetOnRelease, scale) {
+                Modifier.pointerInput(resetOnRelease) {
                     detectTapGestures(onDoubleTap = { tapOffset ->
-                        if (!resetOnRelease) {
-                            // Mode plein écran : Bascule x1 / x3
-                            if (scale > 1.01f) {
-                                scope.launch {
-                                    launch {
-                                        androidx.compose.animation.core.animate(scale, 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)) { value, _ ->
-                                            scale = value
-                                        }
-                                    }
-                                    launch {
-                                        androidx.compose.animation.core.animate(
-                                            typeConverter = Offset.VectorConverter,
-                                            initialValue = offset,
-                                            targetValue = Offset.Zero,
-                                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)
-                                        ) { value, _ ->
-                                            offset = value
-                                        }
-                                    }
-                                }
-                            } else {
-                                // Zoom x3 à l'endroit du tap
-                                val targetScale = 3f
-                                val center = Offset(size.width / 2f, size.height / 2f)
-                                val centroidInCenter = tapOffset - center
-                                
-                                // Calcul de l'offset cible pour centrer sur le tap
-                                val targetOffsetRaw = centroidInCenter * (1f - targetScale)
-                                
-                                // On applique les limites immédiatement
-                                val maxX = (size.width * (targetScale - 1f) / 2f).coerceAtLeast(0f)
-                                val maxY = (size.height * (targetScale - 1f) / 2f).coerceAtLeast(0f)
-                                val targetOffset = Offset(
-                                    targetOffsetRaw.x.coerceIn(-maxX, maxX),
-                                    targetOffsetRaw.y.coerceIn(-maxY, maxY)
-                                )
-
-                                scope.launch {
-                                    launch {
-                                        androidx.compose.animation.core.animate(scale, targetScale, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)) { value, _ ->
-                                            scale = value
-                                        }
-                                    }
-                                    launch {
-                                        androidx.compose.animation.core.animate(
-                                            typeConverter = Offset.VectorConverter,
-                                            initialValue = offset,
-                                            targetValue = targetOffset,
-                                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)
-                                        ) { value, _ ->
-                                            offset = value
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
+                        if (resetOnRelease) {
                             // Mode Swipe Card : Action externe (ex: ouvrir plein écran)
-                            onDoubleTap?.invoke()
+                            currentOnDoubleTap?.invoke()
+                        } else {
+                            // Mode plein écran : plus de double-tap pour zoomer, on remonte
+                            // juste la position du tap au parent (ex: seek avant/arrière).
+                            currentOnDoubleTapPosition?.invoke(tapOffset)
                         }
                     })
                 }

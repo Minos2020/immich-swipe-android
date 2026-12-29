@@ -55,6 +55,9 @@ data class SettingsUiState(
     val showLogoutConfirmation: Boolean = false,
     val immichOpenMode: ImmichOpenMode = ImmichOpenMode.APP,
     val immichLongPressWeb: Boolean = false,
+    val seekBackwardSeconds: Int = 5,
+    val seekForwardSeconds: Int = 5,
+    val speedUpPlayback: Float = 3f,
     
     // Database actions
     val pendingDatabaseAction: DatabaseAction? = null,

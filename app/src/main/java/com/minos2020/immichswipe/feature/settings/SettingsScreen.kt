@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -52,6 +53,7 @@ import com.minos2020.immichswipe.core.IconPosition
 import com.minos2020.immichswipe.core.PlaybackBehavior
 import com.minos2020.immichswipe.core.ImmichOpenMode
 import com.minos2020.immichswipe.core.SessionManager
+import com.minos2020.immichswipe.core.formatSpeedMultiplier
 import com.minos2020.immichswipe.core.getAvatarColor
 
 @Composable
@@ -495,6 +497,116 @@ fun SettingsScreen(
                             selected = uiState.playbackBehavior == PlaybackBehavior.IGNORE,
                             onClick = { viewModel.setPlaybackBehavior(PlaybackBehavior.IGNORE) },
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // SECTION PLEIN ÉCRAN (contrôles vidéo du viewer)
+            SettingsSection(title = stringResource(R.string.settings_fullscreen_section), icon = Icons.Default.Fullscreen) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // Double-tap : reculer / avancer
+                    Text(
+                        text = stringResource(R.string.settings_seek_backward_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_seek_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    var localSeekBackward by remember(uiState.seekBackwardSeconds) {
+                        mutableStateOf(uiState.seekBackwardSeconds.coerceIn(1, 30).toFloat())
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stringResource(R.string.settings_seconds, localSeekBackward.roundToInt()),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = localSeekBackward,
+                            onValueChange = { localSeekBackward = it },
+                            onValueChangeFinished = {
+                                viewModel.setSeekBackwardSeconds(localSeekBackward.roundToInt().coerceIn(1, 30))
+                            },
+                            valueRange = 1f..30f,
+                            steps = 28,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        text = stringResource(R.string.settings_seek_forward_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    var localSeekForward by remember(uiState.seekForwardSeconds) {
+                        mutableStateOf(uiState.seekForwardSeconds.coerceIn(1, 30).toFloat())
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stringResource(R.string.settings_seconds, localSeekForward.roundToInt()),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = localSeekForward,
+                            onValueChange = { localSeekForward = it },
+                            onValueChangeFinished = {
+                                viewModel.setSeekForwardSeconds(localSeekForward.roundToInt().coerceIn(1, 30))
+                            },
+                            valueRange = 1f..30f,
+                            steps = 28,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Vitesse d'accélération (appui long vidéo)
+                    Text(
+                        text = stringResource(R.string.settings_speed_up_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_speed_up_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    var localSpeedUp by remember(uiState.speedUpPlayback) {
+                        mutableStateOf(roundToQuarter(uiState.speedUpPlayback).coerceIn(1.25f, 4f))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stringResource(R.string.settings_speed_x, formatSpeedMultiplier(localSpeedUp)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = localSpeedUp,
+                            onValueChange = { localSpeedUp = roundToQuarter(it) },
+                            onValueChangeFinished = {
+                                viewModel.setSpeedUpPlayback(roundToQuarter(localSpeedUp).coerceIn(1.25f, 4f))
+                            },
+                            valueRange = 1.25f..4f,
+                            steps = 10,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
                 }
@@ -970,6 +1082,13 @@ private fun mapDaysToSlider(d: Long): Float {
 
 private fun lerpLong(start: Long, end: Long, fraction: Float): Long {
     return start + ((end - start) * fraction).toLong()
+}
+
+/**
+ * Arrondit une vitesse au quart le plus proche (pas de 0.25×).
+ */
+private fun roundToQuarter(speed: Float): Float {
+    return (kotlin.math.round(speed * 4f) / 4f)
 }
 
 @Composable

@@ -161,6 +161,9 @@
     <string name="swipe_syncing">Sincronizando…</string>
     <string name="swipe_congratulations">¡Enhorabuena! Álbum ordenado.</string>
     <string name="swipe_check_before_delete">Revisar antes de eliminar</string>
+    <string name="fullscreen_lock_rotation">Bloquear orientación</string>
+    <string name="fullscreen_unlock_rotation">Desbloquear orientación</string>
+    <string name="fullscreen_skip">Omitir</string>
     <string name="swipe_sort_button">Ordenar y filtrar</string>
     <string name="swipe_sort_order_title">Ordenar por</string>
     <string name="swipe_sort_date_desc">Fecha (Nuevos primero)</string>
@@ -209,6 +212,14 @@
     <string name="stats_no_data">Aún no hay datos de sincronización disponibles.</string>
 
     <!-- Gestión de la base de datos -->
+    <string name="settings_fullscreen_section">Pantalla completa</string>
+    <string name="settings_seek_backward_label">Retroceder</string>
+    <string name="settings_seek_forward_label">Avanzar</string>
+    <string name="settings_seek_desc">Doble toque en el lado izquierdo/derecho del vídeo</string>
+    <string name="settings_speed_up_label">Mantener pulsado para acelerar</string>
+    <string name="settings_speed_up_desc">Velocidad de reproducción al mantener pulsado un vídeo</string>
+    <string name="settings_seconds">%1$d s</string>
+    <string name="settings_speed_x">%1$s×</string>
     <string name="settings_section_database">Base de datos</string>
     <string name="settings_db_delete_label">Eliminar datos</string>
     <string name="settings_db_delete_desc">Borrar sus elecciones de deslizamiento e historial.</string>

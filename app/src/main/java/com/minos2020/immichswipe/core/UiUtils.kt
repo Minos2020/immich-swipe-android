@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.minos2020.immichswipe.R
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Retourne la couleur Compose correspondant au nom de couleur Immich.
@@ -25,6 +28,19 @@ fun getAvatarColor(colorName: String?): Color {
         "lime" -> Color(0xFFCDDC39)
         "teal" -> Color(0xFF009688)
         else -> Color(0xFF9C27B0) // Valeur par défaut (violet)
+    }
+}
+
+/**
+ * Formate un multiplicateur de vitesse de lecture pour l'affichage :
+ * 3.0 -> "3", 1.5 -> "1.5", 1.25 -> "1.25".
+ */
+fun formatSpeedMultiplier(speed: Float): String {
+    val rounded = speed.roundToInt()
+    return if (abs(speed - rounded) < 0.001f) {
+        rounded.toString()
+    } else {
+        String.format(Locale.US, "%.2f", speed).trimEnd('0').trimEnd('.')
     }
 }
 

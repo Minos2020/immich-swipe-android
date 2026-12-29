@@ -50,6 +50,9 @@ class SwipeViewModelTest {
     private val swipeSortPriorityFlow = MutableStateFlow(SwipeSortPriority.NONE)
     private val decisionsFlow = MutableStateFlow<List<SwipeDecisionEntity>>(emptyList())
     private val assetsFlow = MutableStateFlow<List<Asset>>(emptyList())
+    private val seekBackwardFlow = MutableStateFlow(5)
+    private val seekForwardFlow = MutableStateFlow(5)
+    private val speedUpPlaybackFlow = MutableStateFlow(3f)
 
     @Before
     fun setup() {
@@ -69,6 +72,9 @@ class SwipeViewModelTest {
         every { sessionRepository.includeArchived } returns includeArchivedFlow
         every { sessionRepository.swipeSortOrder } returns swipeSortOrderFlow
         every { sessionRepository.swipeSortPriority } returns swipeSortPriorityFlow
+        every { sessionRepository.seekBackwardSeconds } returns seekBackwardFlow
+        every { sessionRepository.seekForwardSeconds } returns seekForwardFlow
+        every { sessionRepository.speedUpPlayback } returns speedUpPlaybackFlow
         every { sessionRepository.defaultCardDisplayMode } returns MutableStateFlow(CardDisplayMode.FILL)
         every { sessionRepository.swipeInverted } returns MutableStateFlow(false)
         every { sessionRepository.skipLifespanDays } returns MutableStateFlow(30L)
@@ -216,5 +222,30 @@ class SwipeViewModelTest {
         // THEN : Le ViewModel doit avoir détecté la fuite potentielle et vidé sa liste
         assertTrue("La liste d'assets doit être vidée lors du changement d'utilisateur", 
             viewModel.uiState.value.assets.isEmpty())
+    }
+
+    @Test
+    fun `Fullscreen settings must be observed from repository`() = runTest {
+        // GIVEN
+        assetsFlow.value = listOf(createAsset("photo_1"))
+        seekBackwardFlow.value = 8
+        seekForwardFlow.value = 12
+        speedUpPlaybackFlow.value = 2f
+
+        // WHEN
+        val viewModel = SwipeViewModel(assetRepository, sessionRepository, swipeDecisionRepository, albumRepository, testAlbum)
+        testScheduler.advanceUntilIdle()
+
+        // THEN
+        assertEquals(8, viewModel.uiState.value.seekBackwardSeconds)
+        assertEquals(12, viewModel.uiState.value.seekForwardSeconds)
+        assertEquals(2f, viewModel.uiState.value.speedUpPlayback)
+
+        // WHEN (mise à jour dynamique)
+        speedUpPlaybackFlow.value = 1.5f
+        testScheduler.advanceUntilIdle()
+
+        // THEN
+        assertEquals(1.5f, viewModel.uiState.value.speedUpPlayback)
     }
 }

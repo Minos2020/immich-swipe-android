@@ -2,6 +2,8 @@ package com.minos2020.immichswipe.data.datastore
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +48,13 @@ class SessionDataStore(private val context: Context) {
         private val KEY_SWIPE_SORT_PRIORITY = stringPreferencesKey("swipe_sort_priority")
         private val KEY_IMMICH_OPEN_MODE = stringPreferencesKey("immich_open_mode")
         private val KEY_IMMICH_LONG_PRESS_WEB = androidx.datastore.preferences.core.booleanPreferencesKey("immich_long_press_web")
+        private val KEY_SEEK_BACKWARD_SECONDS = intPreferencesKey("seek_backward_seconds")
+        private val KEY_SEEK_FORWARD_SECONDS = intPreferencesKey("seek_forward_seconds")
+        private val KEY_SPEED_UP_PLAYBACK = floatPreferencesKey("speed_up_playback")
+
+        const val DEFAULT_SEEK_BACKWARD_SECONDS = 5
+        const val DEFAULT_SEEK_FORWARD_SECONDS = 5
+        const val DEFAULT_SPEED_UP_PLAYBACK = 3.0f
     }
 
     suspend fun saveSession(baseUrl: String, apiKey: String, userId: String) {
@@ -194,6 +203,32 @@ class SessionDataStore(private val context: Context) {
 
     fun isImmichLongPressWeb(): Flow<Boolean> = context.dataStore.data.map { it[KEY_IMMICH_LONG_PRESS_WEB] ?: true }
     suspend fun saveImmichLongPressWeb(enabled: Boolean) { context.dataStore.edit { it[KEY_IMMICH_LONG_PRESS_WEB] = enabled } }
+
+    // --- Réglages plein écran (vidéo) ---
+
+    fun getSeekBackwardSeconds(): Flow<Int> = context.dataStore.data.map {
+        it[KEY_SEEK_BACKWARD_SECONDS] ?: DEFAULT_SEEK_BACKWARD_SECONDS
+    }
+
+    suspend fun saveSeekBackwardSeconds(seconds: Int) {
+        context.dataStore.edit { it[KEY_SEEK_BACKWARD_SECONDS] = seconds }
+    }
+
+    fun getSeekForwardSeconds(): Flow<Int> = context.dataStore.data.map {
+        it[KEY_SEEK_FORWARD_SECONDS] ?: DEFAULT_SEEK_FORWARD_SECONDS
+    }
+
+    suspend fun saveSeekForwardSeconds(seconds: Int) {
+        context.dataStore.edit { it[KEY_SEEK_FORWARD_SECONDS] = seconds }
+    }
+
+    fun getSpeedUpPlayback(): Flow<Float> = context.dataStore.data.map {
+        it[KEY_SPEED_UP_PLAYBACK] ?: DEFAULT_SPEED_UP_PLAYBACK
+    }
+
+    suspend fun saveSpeedUpPlayback(speed: Float) {
+        context.dataStore.edit { it[KEY_SPEED_UP_PLAYBACK] = speed }
+    }
 
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }

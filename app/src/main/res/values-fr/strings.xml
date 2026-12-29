@@ -180,6 +180,9 @@
     <string name="swipe_syncing">Synchronisation…</string>
     <string name="swipe_congratulations">Félicitations ! Album trié.</string>
     <string name="swipe_check_before_delete">Vérifiez avant suppression</string>
+    <string name="fullscreen_lock_rotation">Verrouiller l\'orientation</string>
+    <string name="fullscreen_unlock_rotation">Déverrouiller l\'orientation</string>
+    <string name="fullscreen_skip">Passer</string>
     <string name="swipe_sort_button">Trier et filtrer</string>
     <string name="swipe_sort_order_title">Trier par</string>
     <string name="swipe_sort_date_desc">Date (Récents en premier)</string>
@@ -230,6 +233,14 @@
     <string name="stats_no_data">Aucune donnée de synchronisation disponible pour le moment.</string>
 
     <!-- Gestion de la base de données -->
+    <string name="settings_fullscreen_section">Plein écran</string>
+    <string name="settings_seek_backward_label">Reculer</string>
+    <string name="settings_seek_forward_label">Avancer</string>
+    <string name="settings_seek_desc">Double appui sur le côté gauche/droit de la vidéo</string>
+    <string name="settings_speed_up_label">Appui long pour accélérer</string>
+    <string name="settings_speed_up_desc">Vitesse de lecture pendant l\'appui long sur une vidéo</string>
+    <string name="settings_seconds">%1$d s</string>
+    <string name="settings_speed_x">%1$s×</string>
     <string name="settings_section_database">Base de données</string>
     <string name="settings_db_delete_label">Supprimer les données</string>
     <string name="settings_db_delete_desc">Effacer vos choix de tri et votre historique.</string>
