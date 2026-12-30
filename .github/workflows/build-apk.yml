@@ -30,6 +30,18 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      - name: Read app version
+        id: version
+        run: |
+          version=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -n 1)
+          if [ -z "$version" ]; then
+            echo "Could not read versionName from app/build.gradle.kts" >&2
+            exit 1
+          fi
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "App version: $version"
+
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
 
@@ -53,14 +65,16 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
-      - name: Publish APKs to a rolling Release
+      - name: Publish APKs to a versioned Release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: latest-build
-          name: Latest build
-          body: APKs built from ${{ github.sha }} by GitHub Actions.
-          prerelease: true
+          tag_name: v${{ steps.version.outputs.name }}
+          name: v${{ steps.version.outputs.name }}
+          body: |
+            APKs built from ${{ github.sha }} by GitHub Actions.
+
+            Release notes: see `fastlane/metadata/android/en-US/changelogs/${{ steps.version.outputs.name }}.txt` in the repository.
           files: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
