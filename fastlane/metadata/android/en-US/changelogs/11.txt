@@ -1,0 +1,20 @@
+Immich Swipe v3.2.0
+
+Fullscreen viewer controls:
+
+- One touch toggles controls visibility (show/hide immediately, instead of waiting 5 s auto-hide)
+- Double-tap forward/backward seek indicators: semi-transparent pill appears in the tapped half showing an icon + the configured seconds
+- Double-tap zoom toggle for images/GIFs: between 1x and a configurable zoom ratio (default 2x), animated and anchored at the tap point; pinch fine‑control remains, clamped to the same max instead of hard‑coded 5×
+- Interactive video progress bar: tap or drag the 24 dp hit‑target to scrub to a precise time; a thumb dot and time bubble appear while scrubbing; position polling pauses during interaction and seek fires on release
+
+Settings:
+
+- New "Double‑tap zoom level" setting (slider 1.5×–4×, default 2×), persisted alongside the existing seek and speed‑up settings
+- Fullscreen section unchanged except the new zoom‑level slider
+
+Internal:
+
+- New `double_tap_zoom_level` key in DataStore (float, default 2.0)
+- New `SeekDirection` enum for seek‑indicator direction
+- Interactive progress bar replaces the minimal read‑only bar
+- All changes wired through the existing DataStore → Repository → ViewModel → SettingsScreen pattern
