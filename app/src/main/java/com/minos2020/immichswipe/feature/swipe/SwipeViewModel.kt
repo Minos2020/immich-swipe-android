@@ -86,6 +86,11 @@ class SwipeViewModel(
                 _uiState.value = _uiState.value.copy(speedUpPlayback = speed)
             }
         }
+        viewModelScope.launch {
+            sessionRepository.doubleTapZoomLevel.collect { level ->
+                _uiState.value = _uiState.value.copy(doubleTapZoomLevel = level)
+            }
+        }
     }
 
     private fun observeSortSettings() {

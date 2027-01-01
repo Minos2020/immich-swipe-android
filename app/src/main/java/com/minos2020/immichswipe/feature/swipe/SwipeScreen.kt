@@ -7,7 +7,10 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -107,6 +110,9 @@ import kotlin.math.roundToInt
 
 private val MaterialGreen = Color(0xFF2E7D32) // Un vert plus profond (Green 800)
 private val MaterialRed = Color(0xFFC62828)   // Un rouge plus marqué (Red 800)
+
+/** Sens d'un seek par double-tap sur une vidéo en plein écran. */
+enum class SeekDirection { Backward, Forward }
 
 /**
  * Helper pour trouver l'Activity à partir du Context.
@@ -406,6 +412,7 @@ fun SwipeScreen(
             seekBackwardSeconds = uiState.seekBackwardSeconds,
             seekForwardSeconds = uiState.seekForwardSeconds,
             speedUpPlayback = uiState.speedUpPlayback,
+            doubleTapZoomLevel = uiState.doubleTapZoomLevel,
             onSwipe = { decision -> viewModel.onSwipe(decision) },
             onClose = { isFullscreenOpen = false }
         )
@@ -1445,6 +1452,7 @@ fun FullscreenViewer(
     seekBackwardSeconds: Int = 5,
     seekForwardSeconds: Int = 5,
     speedUpPlayback: Float = 3f,
+    doubleTapZoomLevel: Float = 2f,
     onSwipe: (SwipeDecision) -> Unit = {},
     onClose: () -> Unit
 ) {
@@ -1459,6 +1467,9 @@ fun FullscreenViewer(
     var isZoomed by remember(asset.id) { mutableStateOf(false) }
     var isSpeedingUp by remember(asset.id) { mutableStateOf(false) }
     var viewerWidthPx by remember { mutableIntStateOf(0) }
+    // Indicateur de seek (double-tap vidéo) : sens et nombre de secondes, effacé après ~600 ms.
+    var seekIndicator by remember { mutableStateOf<Pair<SeekDirection, Int>?>(null) }
+    var seekIndicatorTick by remember { mutableIntStateOf(0) }
     // Asset pour lequel une décision a déjà été appliquée : empêche un double swipe d'agir
     // deux fois sur le même média avant que le ViewModel n'ait basculé sur le suivant.
     var decidedAssetId by remember { mutableStateOf<String?>(null) }
@@ -1468,6 +1479,9 @@ fun FullscreenViewer(
     var areControlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var lastTouchAt by remember { mutableLongStateOf(0L) }
+    // Indique que le toucher en cours a révélé les contrôles (ils étaient masqués au down) :
+    // évite qu'un simple tap qui les révèle ne les re-masque aussitôt (toggle du tap).
+    var autoShownByTouch by remember { mutableStateOf(false) }
 
     LaunchedEffect(asset.id) {
         areControlsVisible = true
@@ -1503,8 +1517,9 @@ fun FullscreenViewer(
         }
     }
 
-    // Double-tap en plein écran (vidéo uniquement) :
-    // moitié gauche = reculer de N secondes, moitié droite = avancer de N secondes.
+    // Double-tap en plein écran :
+    // - Vidéo : moitié gauche = reculer de N secondes, moitié droite = avancer de N secondes.
+    // - Image / GIF : bascule entre 1x et le niveau de zoom configuré, centré sur le point tapé.
     val seekOnDoubleTap: (Offset) -> Unit = { tapOffset ->
         if (asset.type == "VIDEO" && player != null) {
             val position = player.currentPosition.coerceAtLeast(0L)
@@ -1520,8 +1535,26 @@ fun FullscreenViewer(
                 if (duration != C.TIME_UNSET && duration > 0L) forward.coerceAtMost(duration) else forward
             }
             player.seekTo(target)
+            // Indicateur de seek (pastille réaffichée à chaque double-tap)
+            seekIndicator = if (tapOffset.x < viewerWidthPx / 2f) {
+                SeekDirection.Backward to seekBackwardSeconds
+            } else {
+                SeekDirection.Forward to seekForwardSeconds
+            }
+            seekIndicatorTick++
         }
     }
+
+    // Efface l'indicateur de seek ~600 ms après le dernier double-tap.
+    LaunchedEffect(seekIndicatorTick) {
+        if (seekIndicator != null) {
+            delay(600)
+            seekIndicator = null
+        }
+    }
+
+    // Indicateur de seek : direction et secondes à afficher.
+    val currentSeekIndicator = seekIndicator
 
     // On garde l'orientation d'ouverture verrouillée par défaut (portrait ou paysage)
     DisposableEffect(Unit) {
@@ -1567,11 +1600,23 @@ fun FullscreenViewer(
                     awaitPointerEventScope {
                         while (true) {
                             awaitPointerEvent(PointerEventPass.Initial)
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (down != null) {
+                                autoShownByTouch = !areControlsVisible
+                                lastTouchAt = System.currentTimeMillis()
+                            }
                             val now = System.currentTimeMillis()
                             if (now - lastTouchAt > 250L) {
                                 lastTouchAt = now
-                                if (!areControlsVisible) areControlsVisible = true
-                                interactionTick++
+                                if (!areControlsVisible && autoShownByTouch) {
+                                    // Contrôles viennent d'être révélés par ce toucher : on ne fait rien.
+                                    autoShownByTouch = false
+                                    interactionTick++
+                                } else if (areControlsVisible) {
+                                    // Toucher avec contrôles visibles : on les masque.
+                                    areControlsVisible = false
+                                    interactionTick++
+                                }
                             }
                         }
                     }
@@ -1669,6 +1714,8 @@ fun FullscreenViewer(
                     if (rotation % 180 != 0) 1f / baseAR else baseAR
                 },
                 onDoubleTapPosition = seekOnDoubleTap,
+                doubleTapZoomLevel = if (asset.type == "VIDEO") null else doubleTapZoomLevel,
+                maxScale = if (asset.type == "VIDEO") 5f else doubleTapZoomLevel,
                 onZoomChanged = { isZoomed = it }
             ) {
                 val contentModifier = Modifier
@@ -1744,6 +1791,50 @@ fun FullscreenViewer(
                     )
                 }
             }
+            }
+
+            // Indicateur de seek (double-tap vidéo) : pastille dans la moitié tapée,
+            // visible même quand les contrôles sont masqués.
+            AnimatedVisibility(
+                visible = seekIndicator != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val direction = seekIndicator?.first ?: SeekDirection.Forward
+                val seconds = seekIndicator?.second ?: 0
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(if (direction == SeekDirection.Backward) Alignment.CenterStart else Alignment.CenterEnd)
+                            .padding(horizontal = 40.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (direction == SeekDirection.Backward) {
+                                    Icons.Default.FastRewind
+                                } else {
+                                    Icons.Default.FastForward
+                                },
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.fullscreen_seek_seconds, seconds),
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
 
             // Contrôles affichés seulement quand `areControlsVisible` est vrai
@@ -1843,8 +1934,11 @@ private fun FullscreenCircleButton(
 }
 
 /**
- * Barre de progression minimale pour la vidéo en plein écran :
+ * Barre de progression interactive pour la vidéo en plein écran :
  * piste blanche 30% + progression blanche, temps écoulé à gauche et restant à droite.
+ * Tap ou glisser sur la barre = aller à un temps précis (le seek est appliqué au relâchement).
+ * Pendant l'interaction, la boucle de polling est suspendue et une pastille de temps
+ * s'affiche au-dessus du pouce.
  */
 @Composable
 private fun FullscreenVideoProgressBar(
@@ -1853,42 +1947,117 @@ private fun FullscreenVideoProgressBar(
 ) {
     var positionMs by remember(player) { mutableLongStateOf(0L) }
     var durationMs by remember(player) { mutableLongStateOf(0L) }
+    // Position cible pendant le scrub (tap ou drag) : null = pas d'interaction en cours.
+    var scrubPositionMs by remember { mutableLongStateOf(0L) }
+    var isScrubbing by remember { mutableStateOf(false) }
 
     LaunchedEffect(player) {
         while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            if (!isScrubbing) {
+                positionMs = player.currentPosition.coerceAtLeast(0L)
+                durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            }
             delay(250)
         }
     }
 
     val progress = if (durationMs > 0L) {
-        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        ((if (isScrubbing) scrubPositionMs else positionMs).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
-    val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
+    val shownPositionMs = if (isScrubbing) scrubPositionMs else positionMs
+    val remainingMs = (durationMs - shownPositionMs).coerceAtLeast(0L)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // Zone tactile élargie (24 dp) autour de la piste de 3 dp : tap + drag = seek.
+        var trackWidthPx by remember { mutableIntStateOf(0) }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(3.dp)
-                .background(Color.White.copy(alpha = 0.3f))
+                .height(24.dp)
+                .onSizeChanged { trackWidthPx = it.width }
+                .pointerInput(durationMs) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        isScrubbing = true
+                        scrubPositionMs = 0L
+                        fun updateScrub(x: Float) {
+                            if (durationMs > 0L) {
+                                val fraction = (x / trackWidthPx.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                scrubPositionMs = (fraction * durationMs).toLong()
+                            }
+                        }
+                        updateScrub(down.position.x)
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                updateScrub(change.position.x)
+                                event.changes.forEach { it.consume() }
+                                if (!change.pressed) break
+                            }
+                        } finally {
+                            // Seek appliqué au relâchement, puis reprise du polling.
+                            if (durationMs > 0L) {
+                                player.seekTo(scrubPositionMs)
+                            }
+                            isScrubbing = false
+                        }
+                    }
+                }
         ) {
+            // Piste visuelle centrée dans la zone tactile.
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .fillMaxHeight()
-                    .background(Color.White)
-            )
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = 0.3f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(Color.White)
+                )
+            }
+            // Pouce visible uniquement pendant l'interaction.
+            if (isScrubbing && durationMs > 0L) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = with(LocalDensity.current) { (trackWidthPx * progress).toDp() - 7.dp })
+                        .size(14.dp)
+                        .background(Color.White, CircleShape)
+                )
+            }
+        }
+        // Bulle de temps au-dessus de la piste pendant le scrub.
+        if (isScrubbing && durationMs > 0L) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = formatMediaTime(scrubPositionMs),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .offset(x = with(LocalDensity.current) {
+                            val raw = (trackWidthPx * progress).toDp()
+                            // La bulle ne doit pas sortir de l'écran
+                            raw.coerceAtLeast(0.dp)
+                        })
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = formatMediaTime(positionMs), color = Color.White, fontSize = 12.sp)
+            Text(text = formatMediaTime(shownPositionMs), color = Color.White, fontSize = 12.sp)
             Text(text = "-${formatMediaTime(remainingMs)}", color = Color.White, fontSize = 12.sp)
         }
     }
@@ -2424,6 +2593,9 @@ fun ZoomableBox(
     isFillMode: Boolean = false,
     onDoubleTap: (() -> Unit)? = null,
     onDoubleTapPosition: ((Offset) -> Unit)? = null,
+    onSingleTap: (() -> Unit)? = null,
+    doubleTapZoomLevel: Float? = null,
+    maxScale: Float = 5f,
     onZoomChanged: ((Boolean) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -2450,6 +2622,9 @@ fun ZoomableBox(
     // Callbacks de double tap toujours à jour sans redémarrer le pointerInput
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
     val currentOnDoubleTapPosition by rememberUpdatedState(onDoubleTapPosition)
+    val currentOnSingleTap by rememberUpdatedState(onSingleTap)
+    val currentDoubleTapZoomLevel by rememberUpdatedState(doubleTapZoomLevel)
+    val currentMaxScale by rememberUpdatedState(maxScale)
 
     // Animatables pour les transitions fluides et l'inertie
     val animatedScale = remember { Animatable(1f) }
@@ -2504,7 +2679,7 @@ fun ZoomableBox(
                                 val oldScale = if (resetOnRelease) animatedScale.value else scale
                                 // On permet de dézoomer en dessous du min pendant le geste pour la fluidité (ressort)
                                 val minAllowedScale = if (resetOnRelease) (if (isFillMode) fillScale else 1f) * 0.7f else 0.7f
-                                val newScale = (oldScale * zoomChange).coerceIn(minAllowedScale, 5f)
+                                val newScale = (oldScale * zoomChange).coerceIn(minAllowedScale, currentMaxScale)
 
                                 // Calcul du centre relatif pour zoomer au bon endroit
                                 val centroidInCenter = centroid - Offset(size.width / 2f, size.height / 2f)
@@ -2611,13 +2786,61 @@ fun ZoomableBox(
             }
             .then(
                 Modifier.pointerInput(resetOnRelease) {
-                    detectTapGestures(onDoubleTap = { tapOffset ->
+                    detectTapGestures(
+                        onSingleTap = { currentOnSingleTap?.invoke() },
+                        onDoubleTap = { tapOffset ->
                         if (resetOnRelease) {
                             // Mode Swipe Card : Action externe (ex: ouvrir plein écran)
                             currentOnDoubleTap?.invoke()
+                        } else if (currentDoubleTapZoomLevel != null) {
+                            // Mode plein écran image : bascule 1x <-> niveau configuré,
+                            // ancrée sur le point tapé (le point tapé reste sous le doigt).
+                            val level = currentDoubleTapZoomLevel ?: 2f
+                            scope.launch { animatedScale.stop(); animatedOffset.stop() }
+                            if (scale > 1.01f) {
+                                // Dézoom vers 1x, recentré
+                                scope.launch {
+                                    launch {
+                                        animate(scale, 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)) { value, _ ->
+                                            scale = value
+                                        }
+                                    }
+                                    launch {
+                                        animate(
+                                            typeConverter = Offset.VectorConverter,
+                                            initialValue = offset,
+                                            targetValue = Offset.Zero,
+                                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)
+                                        ) { value, _ ->
+                                            offset = value
+                                        }
+                                    }
+                                }
+                            } else {
+                                // Zoom vers le niveau configuré, ancré sur le point tapé
+                                val center = Offset(size.width / 2f, size.height / 2f)
+                                val targetOffset = (tapOffset - center) * (1f - level)
+                                scope.launch {
+                                    launch {
+                                        animate(scale, level, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)) { value, _ ->
+                                            scale = value
+                                        }
+                                    }
+                                    launch {
+                                        animate(
+                                            typeConverter = Offset.VectorConverter,
+                                            initialValue = offset,
+                                            targetValue = targetOffset,
+                                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)
+                                        ) { value, _ ->
+                                            offset = value
+                                        }
+                                    }
+                                }
+                            }
                         } else {
-                            // Mode plein écran : plus de double-tap pour zoomer, on remonte
-                            // juste la position du tap au parent (ex: seek avant/arrière).
+                            // Mode plein écran vidéo : on remonte la position du tap au
+                            // parent (ex: seek avant/arrière).
                             currentOnDoubleTapPosition?.invoke(tapOffset)
                         }
                     })

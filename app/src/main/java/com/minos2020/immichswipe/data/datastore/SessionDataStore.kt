@@ -51,10 +51,12 @@ class SessionDataStore(private val context: Context) {
         private val KEY_SEEK_BACKWARD_SECONDS = intPreferencesKey("seek_backward_seconds")
         private val KEY_SEEK_FORWARD_SECONDS = intPreferencesKey("seek_forward_seconds")
         private val KEY_SPEED_UP_PLAYBACK = floatPreferencesKey("speed_up_playback")
+        private val KEY_DOUBLE_TAP_ZOOM_LEVEL = floatPreferencesKey("double_tap_zoom_level")
 
         const val DEFAULT_SEEK_BACKWARD_SECONDS = 5
         const val DEFAULT_SEEK_FORWARD_SECONDS = 5
         const val DEFAULT_SPEED_UP_PLAYBACK = 3.0f
+        const val DEFAULT_DOUBLE_TAP_ZOOM_LEVEL = 2.0f
     }
 
     suspend fun saveSession(baseUrl: String, apiKey: String, userId: String) {
@@ -228,6 +230,14 @@ class SessionDataStore(private val context: Context) {
 
     suspend fun saveSpeedUpPlayback(speed: Float) {
         context.dataStore.edit { it[KEY_SPEED_UP_PLAYBACK] = speed }
+    }
+
+    fun getDoubleTapZoomLevel(): Flow<Float> = context.dataStore.data.map {
+        it[KEY_DOUBLE_TAP_ZOOM_LEVEL] ?: DEFAULT_DOUBLE_TAP_ZOOM_LEVEL
+    }
+
+    suspend fun saveDoubleTapZoomLevel(level: Float) {
+        context.dataStore.edit { it[KEY_DOUBLE_TAP_ZOOM_LEVEL] = level }
     }
 
     suspend fun clearSession() {

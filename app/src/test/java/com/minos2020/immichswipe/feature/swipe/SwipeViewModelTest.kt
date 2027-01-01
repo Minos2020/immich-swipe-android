@@ -53,6 +53,7 @@ class SwipeViewModelTest {
     private val seekBackwardFlow = MutableStateFlow(5)
     private val seekForwardFlow = MutableStateFlow(5)
     private val speedUpPlaybackFlow = MutableStateFlow(3f)
+    private val doubleTapZoomLevelFlow = MutableStateFlow(2.0f)
 
     @Before
     fun setup() {
@@ -75,6 +76,7 @@ class SwipeViewModelTest {
         every { sessionRepository.seekBackwardSeconds } returns seekBackwardFlow
         every { sessionRepository.seekForwardSeconds } returns seekForwardFlow
         every { sessionRepository.speedUpPlayback } returns speedUpPlaybackFlow
+        every { sessionRepository.doubleTapZoomLevel } returns doubleTapZoomLevelFlow
         every { sessionRepository.defaultCardDisplayMode } returns MutableStateFlow(CardDisplayMode.FILL)
         every { sessionRepository.swipeInverted } returns MutableStateFlow(false)
         every { sessionRepository.skipLifespanDays } returns MutableStateFlow(30L)
@@ -231,6 +233,7 @@ class SwipeViewModelTest {
         seekBackwardFlow.value = 8
         seekForwardFlow.value = 12
         speedUpPlaybackFlow.value = 2f
+        doubleTapZoomLevelFlow.value = 3f
 
         // WHEN
         val viewModel = SwipeViewModel(assetRepository, sessionRepository, swipeDecisionRepository, albumRepository, testAlbum)
@@ -240,12 +243,15 @@ class SwipeViewModelTest {
         assertEquals(8, viewModel.uiState.value.seekBackwardSeconds)
         assertEquals(12, viewModel.uiState.value.seekForwardSeconds)
         assertEquals(2f, viewModel.uiState.value.speedUpPlayback)
+        assertEquals(3f, viewModel.uiState.value.doubleTapZoomLevel)
 
         // WHEN (mise à jour dynamique)
         speedUpPlaybackFlow.value = 1.5f
+        doubleTapZoomLevelFlow.value = 2.5f
         testScheduler.advanceUntilIdle()
 
         // THEN
         assertEquals(1.5f, viewModel.uiState.value.speedUpPlayback)
+        assertEquals(2.5f, viewModel.uiState.value.doubleTapZoomLevel)
     }
 }

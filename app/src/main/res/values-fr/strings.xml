@@ -241,6 +241,9 @@
     <string name="settings_speed_up_desc">Vitesse de lecture pendant l\'appui long sur une vidéo</string>
     <string name="settings_seconds">%1$d s</string>
     <string name="settings_speed_x">%1$s×</string>
+    <string name="fullscreen_seek_seconds">%1$ds</string>
+    <string name="settings_double_tap_zoom_label">Niveau de zoom au double-tap</string>
+    <string name="settings_double_tap_zoom_desc">Zoom appliqué sur un double-tap d\'une image en plein écran</string>
     <string name="settings_section_database">Base de données</string>
     <string name="settings_db_delete_label">Supprimer les données</string>
     <string name="settings_db_delete_desc">Effacer vos choix de tri et votre historique.</string>

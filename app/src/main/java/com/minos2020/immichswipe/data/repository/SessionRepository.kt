@@ -154,6 +154,11 @@ class SessionRepository(context: Context) {
     val speedUpPlayback: Flow<Float> = dataStore.getSpeedUpPlayback()
 
     /**
+     * Expose le niveau de zoom appliqué au double-tap sur une image en plein écran.
+     */
+    val doubleTapZoomLevel: Flow<Float> = dataStore.getDoubleTapZoomLevel()
+
+    /**
      * Expose le mode d'affichage par défaut des cartes.
      */
     val defaultCardDisplayMode: Flow<CardDisplayMode> = dataStore.getDefaultCardDisplayMode().map {
@@ -295,6 +300,13 @@ class SessionRepository(context: Context) {
      */
     suspend fun saveSpeedUpPlayback(speed: Float) {
         dataStore.saveSpeedUpPlayback(speed)
+    }
+
+    /**
+     * Sauvegarde le niveau de zoom appliqué au double-tap sur une image en plein écran.
+     */
+    suspend fun saveDoubleTapZoomLevel(level: Float) {
+        dataStore.saveDoubleTapZoomLevel(level)
     }
 
     suspend fun saveDefaultCardDisplayMode(mode: CardDisplayMode) {

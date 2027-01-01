@@ -609,6 +609,43 @@ fun SettingsScreen(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Zoom au double-tap sur une image en plein écran
+                    Text(
+                        text = stringResource(R.string.settings_double_tap_zoom_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_double_tap_zoom_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    var localZoom by remember(uiState.doubleTapZoomLevel) {
+                        mutableStateOf(roundToQuarter(uiState.doubleTapZoomLevel).coerceIn(1.5f, 4f))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stringResource(R.string.settings_speed_x, formatZoomLevel(localZoom)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = localZoom,
+                            onValueChange = { localZoom = roundToQuarter(it) },
+                            onValueChangeFinished = {
+                                viewModel.setDoubleTapZoomLevel(roundToQuarter(localZoom).coerceIn(1.5f, 4f))
+                            },
+                            valueRange = 1.5f..4f,
+                            steps = 9,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
                 }
             }
 
@@ -1089,6 +1126,14 @@ private fun lerpLong(start: Long, end: Long, fraction: Float): Long {
  */
 private fun roundToQuarter(speed: Float): Float {
     return (kotlin.math.round(speed * 4f) / 4f)
+}
+
+/**
+ * Formate un niveau de zoom avec un maximum d'une décimale (ex: 2.0x, 1.5x).
+ */
+private fun formatZoomLevel(level: Float): String {
+    val rounded = kotlin.math.round(level * 10f) / 10f
+    return if (rounded % 1f == 0f) "${rounded.toInt()}.0x" else "${rounded}x"
 }
 
 @Composable

@@ -218,6 +218,11 @@ class SettingsViewModel(
                 _uiState.update { it.copy(speedUpPlayback = speed) }
             }
         }
+        viewModelScope.launch {
+            sessionRepository.doubleTapZoomLevel.collect { level ->
+                _uiState.update { it.copy(doubleTapZoomLevel = level) }
+            }
+        }
     }
 
     fun setPlaybackBehavior(behavior: PlaybackBehavior) {
@@ -371,6 +376,12 @@ class SettingsViewModel(
     fun setSpeedUpPlayback(speed: Float) {
         viewModelScope.launch {
             sessionRepository.saveSpeedUpPlayback(speed)
+        }
+    }
+
+    fun setDoubleTapZoomLevel(level: Float) {
+        viewModelScope.launch {
+            sessionRepository.saveDoubleTapZoomLevel(level)
         }
     }
 

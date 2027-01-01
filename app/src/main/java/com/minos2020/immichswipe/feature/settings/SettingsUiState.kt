@@ -58,6 +58,7 @@ data class SettingsUiState(
     val seekBackwardSeconds: Int = 5,
     val seekForwardSeconds: Int = 5,
     val speedUpPlayback: Float = 3f,
+    val doubleTapZoomLevel: Float = 2f,
     
     // Database actions
     val pendingDatabaseAction: DatabaseAction? = null,

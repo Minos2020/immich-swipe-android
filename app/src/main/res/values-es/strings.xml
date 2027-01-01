@@ -220,6 +220,9 @@
     <string name="settings_speed_up_desc">Velocidad de reproducción al mantener pulsado un vídeo</string>
     <string name="settings_seconds">%1$d s</string>
     <string name="settings_speed_x">%1$s×</string>
+    <string name="fullscreen_seek_seconds">%1$ds</string>
+    <string name="settings_double_tap_zoom_label">Nivel de zoom con doble toque</string>
+    <string name="settings_double_tap_zoom_desc">Zoom aplicado al tocar dos veces una imagen en pantalla completa</string>
     <string name="settings_section_database">Base de datos</string>
     <string name="settings_db_delete_label">Eliminar datos</string>
     <string name="settings_db_delete_desc">Borrar sus elecciones de deslizamiento e historial.</string>

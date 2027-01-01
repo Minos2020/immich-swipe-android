@@ -66,6 +66,7 @@ data class SwipeUiState(
     val seekBackwardSeconds: Int = 5,
     val seekForwardSeconds: Int = 5,
     val speedUpPlayback: Float = 3f,
+    val doubleTapZoomLevel: Float = 2f,
 
     // États pour l'ajout à un album
     val showAlbumSelection: Boolean = false,
